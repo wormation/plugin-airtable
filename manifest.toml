@@ -1,0 +1,11 @@
+id = "airtable"
+version = "0.1.0"
+kinds = ["airtable.records"]
+hosts = ["api.airtable.com"]
+http_credential = true
+icon = "table-2"
+protocol = "0.3.0"
+
+[execution."airtable.records"]
+automatic_retry = true
+requires = ["expressions", "batch", "http", "required-http-credential", "http-body-10m"]

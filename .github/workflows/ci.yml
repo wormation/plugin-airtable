@@ -1,0 +1,22 @@
+name: Check Wormation plugin
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: cargo test --locked
+      - id: build
+        uses: wormation/plugin-release-action@c5484f5e25dd8fe9b4b06e3e0b71095cbc5609e9 # v1.8.0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: airtable-candidate
+          path: ${{ steps.build.outputs.bundle-path }}
+          if-no-files-found: error
