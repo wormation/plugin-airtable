@@ -70,6 +70,19 @@ def check(api, args):
         activation = dict(package="airtable", version=plugin["version"], installation=plugin["installation"],
                           enabled=True, hosts=["api.airtable.com"], allowCredential=True, acknowledgeUnsigned=True)
         call("PluginService/SetPluginActivation", **activation)
+        smoke = {"format":1, "variables":{}, "flows":[{
+            "key":"22302e2b-8441-49f0-bbd7-aea57ef60081", "name":"Airtable · list records",
+            "credentials":[{"type":"httpBearer","name":"Airtable smoke account"}],
+            "settings":{"tags":["node-smoke-test"]},
+            "definition":{"edges":[{"from":"start","to":"read"}],"nodes":[
+                {"id":"start","type":"trigger.start","position":{"x":0,"y":0},"config":{}},
+                {"id":"read","type":kind,"position":{"x":270,"y":0},
+                 "config":{"operation":"list","credential":"rustmation:credential:0","base":"{{ $json.base }}",
+                           "table":"{{ $json.table }}","query":[{"name":"pageSize","value":"1"}]}}
+            ]}}]}
+        if args.marketplace:
+            assert json.loads(Path("smoke.json").read_text()) == smoke
+        flow_id, = call("VersionService/ImportBundle",bundleJson=json.dumps(smoke))["flowIds"]
         credential = account(call)
         wrong = account(call, "https://other.invalid")
         header = call("CredentialService/CreateCredential", name="Header", type="httpHeader",
@@ -113,15 +126,40 @@ def check(api, args):
         assert result["status"]=="failed" and not calls and TOKEN not in json.dumps(result)
         call("PluginService/SetPluginActivation",**activation)
         if args.migration:
-            for config in [LIST, CREATE]:
-                api.migration(call,[(NATIVE,credential),(kind,credential)],config,activation)
+            for selected, base, replacement in [(credential,ORIGIN,header),(wrong,ORIGIN,wrong),
+                                                  (credential,"https://other.invalid",credential)]:
+                flow=call("FlowService/CreateFlow",name="Airtable blocker")["flow"]
+                start,=flow["nodes"]
+                flow.update(nodes=[start,dict(id="step",type=NATIVE,
+                    configJson=json.dumps(dict(LIST,credential=selected,baseUrl=base)))],
+                    edges=[{"from":start["id"],"to":"step"}])
+                saved=call("FlowService/SaveFlow",flow=flow,expectedDraftVersion=flow["draftVersion"])["flow"]
+                preview=call("FlowService/ReviewPluginReplacement",flowId=saved["id"],nodeId="step",
+                             draftVersion=saved["draftVersion"],credentialId=replacement)
+                assert preview["blockers"] and not preview.get("review")
+            for config, selected in [(LIST, credential),(CREATE, header)]:
+                api.migration(call,[(NATIVE,selected),(kind,selected)],config,activation)
             assert not calls
+            api.check_second_version(call,args.bundle,activation,flow_id)
+        other=call("TeamService/CreateTenant",name="Second",slug="second")["tenantId"]
+        call("TeamService/SwitchTenant",tenantId=other)
+        assert not call("PluginService/ListPlugins").get("plugins")
+        try:
+            api.run(call,kind,dict(CREATE,credential=credential),[ITEM])
+        except RuntimeError as err:
+            assert TOKEN not in str(err)
+        else:
+            raise AssertionError("foreign Airtable node unexpectedly admitted")
+        assert not calls
+        if args.export_smoke:
+            args.export_smoke.write_text(json.dumps(smoke,ensure_ascii=False,indent=2)+"\n")
 
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wormation",type=Path,default=Path("../../wormation"))
     parser.add_argument("--bundle",type=Path,default=Path("target/airtable.wormation-plugin"))
+    parser.add_argument("--export-smoke",type=Path)
     parser.add_argument("--migration",action="store_true")
     parser.add_argument("--marketplace",action="store_true")
     args=parser.parse_args()
