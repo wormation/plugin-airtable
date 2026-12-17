@@ -1,0 +1,60 @@
+{
+  "format": 1,
+  "variables": {},
+  "flows": [
+    {
+      "key": "22302e2b-8441-49f0-bbd7-aea57ef60081",
+      "name": "Airtable · list records",
+      "credentials": [
+        {
+          "type": "httpBearer",
+          "name": "Airtable smoke account"
+        }
+      ],
+      "settings": {
+        "tags": [
+          "node-smoke-test"
+        ]
+      },
+      "definition": {
+        "edges": [
+          {
+            "from": "start",
+            "to": "read"
+          }
+        ],
+        "nodes": [
+          {
+            "id": "start",
+            "type": "trigger.start",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "config": {}
+          },
+          {
+            "id": "read",
+            "type": "tenantpkg.airtable.airtable.records@0.1.0:b29b539760be0b5821845db31e1f8b671d8ff9f4759140112b9583ec48ddb9b9",
+            "position": {
+              "x": 270,
+              "y": 0
+            },
+            "config": {
+              "operation": "list",
+              "credential": "rustmation:credential:0",
+              "base": "{{ $json.base }}",
+              "table": "{{ $json.table }}",
+              "query": [
+                {
+                  "name": "pageSize",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
