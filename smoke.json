@@ -35,7 +35,7 @@
           },
           {
             "id": "read",
-            "type": "tenantpkg.airtable.airtable.records@0.2.0:28618e3c3847cd58a316b5b06c4082774e9bf4d7c6b215e92c39c461f4add99c",
+            "type": "tenantpkg.airtable.airtable.records@0.2.0:fe8274e0e061e28a0e95c123dab7ae5fed8836ed647c09a436655b5b2001e951",
             "position": {
               "x": 270,
               "y": 0
